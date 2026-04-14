@@ -1,0 +1,12 @@
+{
+    "name": "Brave",
+    "title": "Brave Origin for Windows",
+    "distro": "Ubuntu",
+    "deps": "",
+    "setup": "bash /opt/app/setup.sh",
+    "start": "bash /opt/app/start.sh",
+    "port": 9611,
+    "width": 1100,
+    "height": 750,
+    "terminal": true
+}

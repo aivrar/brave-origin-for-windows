@@ -1,0 +1,20 @@
+# Compiled launcher + webview runtime.
+# These are build outputs from the parent template (not source of this app).
+# Cloners grab them from the latest Brave.zip in Releases and drop them here.
+Brave.exe
+webview.dll
+
+# Vendored 3rd-party Ubuntu rootfs seed (30 MB). Bundled inside Brave.zip.
+linux/ubuntu-base.tar.gz
+
+# Per-machine runtime state — never commit or ship any of this.
+wsl/
+linux/rootfs.tar.gz
+linux/rootfs.setup_hash
+__pycache__/
+cache/
+*.log
+
+# Local build outputs
+build/
+Brave.zip
