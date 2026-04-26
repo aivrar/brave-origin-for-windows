@@ -1,6 +1,6 @@
 # Brave Origin for Windows
 
-![License: MIT](https://img.shields.io/github/license/rookiemann/brave-origin-for-windows) ![Platform: Windows](https://img.shields.io/badge/Platform-Windows%2010%2F11-blue) ![Brave Origin](https://img.shields.io/badge/Brave%20Origin-Nightly-FB542B) ![Ubuntu](https://img.shields.io/badge/Ubuntu-24.04-E95420) ![Built on](https://img.shields.io/badge/Built%20on-portable--linux--in--a--box-7d56f4)
+![License: MIT](https://img.shields.io/github/license/aivrar/brave-origin-for-windows) ![Platform: Windows](https://img.shields.io/badge/Platform-Windows%2010%2F11-blue) ![Brave Origin](https://img.shields.io/badge/Brave%20Origin-Nightly-FB542B) ![Ubuntu](https://img.shields.io/badge/Ubuntu-24.04-E95420) ![Built on](https://img.shields.io/badge/Built%20on-portable--linux--in--a--box-7d56f4)
 
 **Run [Brave Origin Nightly](https://github.com/brave/brave-browser/releases) on Windows. Free. Portable. Zero hassle.**
 
@@ -115,7 +115,7 @@ This repo tracks **source only**: scripts, HTML, Python, config, icon. Three bin
 
 | File | Where it comes from |
 |---|---|
-| `Brave.exe` | Compiled from [**portable-linux-in-a-box**](https://github.com/rookiemann/portable-linux-in-a-box), renamed + icon stamped with `rcedit` |
+| `Brave.exe` | Compiled from [**portable-linux-in-a-box**](https://github.com/aivrar/portable-linux-in-a-box), renamed + icon stamped with `rcedit` |
 | `webview.dll` | WebView2 loader, built alongside `Brave.exe` |
 | `linux/ubuntu-base.tar.gz` | Ubuntu 24.04 rootfs from [cloud-images.ubuntu.com](https://cloud-images.ubuntu.com/) |
 
@@ -143,9 +143,9 @@ That writes a clean `..\Brave.zip` (runtime files only). Upload it to a new GitH
 
 ---
 
-### Built on [portable-linux-in-a-box](https://github.com/rookiemann/portable-linux-in-a-box)
+### Built on [portable-linux-in-a-box](https://github.com/aivrar/portable-linux-in-a-box)
 
-This whole project exists because of my own [**portable-linux-in-a-box**](https://github.com/rookiemann/portable-linux-in-a-box) template — a single 224 KB `.exe` that runs any Linux app on Windows with one double-click. `Brave.exe` in this repo **is** that template, rebuilt with a title field + Brave's icon stamped into its PE resources. If you want to package a *different* Linux-only app for Windows users, start there.
+This whole project exists because of my own [**portable-linux-in-a-box**](https://github.com/aivrar/portable-linux-in-a-box) template — a single 224 KB `.exe` that runs any Linux app on Windows with one double-click. `Brave.exe` in this repo **is** that template, rebuilt with a title field + Brave's icon stamped into its PE resources. If you want to package a *different* Linux-only app for Windows users, start there.
 
 ### Credits
 
@@ -157,7 +157,7 @@ Built with:
 - [openbox](http://openbox.org) — minimal window manager
 - [websockify](https://github.com/novnc/websockify) — WebSocket-to-TCP bridge
 - [Ubuntu 24.04 LTS](https://ubuntu.com) — the Linux base
-- [portable-linux-in-a-box](https://github.com/rookiemann/portable-linux-in-a-box) — my Linux-on-Windows launcher template
+- [portable-linux-in-a-box](https://github.com/aivrar/portable-linux-in-a-box) — my Linux-on-Windows launcher template
 
 ### License
 
