@@ -237,6 +237,15 @@
   // The sidecar listens on port 9612. Build the base URL from the current
   // host so WSL's localhost forwarding + file:// edge cases all work.
   const API = `${location.protocol}//${location.hostname}:9612`;
+  const API_TOKEN = '__BRAVE_API_TOKEN__';
+
+  function apiFetch(path, options = {}) {
+    const headers = Object.assign(
+      { 'X-Brave-Token': API_TOKEN },
+      options.headers || {}
+    );
+    return fetch(`${API}${path}`, Object.assign({}, options, { headers }));
+  }
 
   const panes = {
     browser:  document.getElementById('pane-browser'),
@@ -376,7 +385,7 @@
 
     appendTermEntry('cmd', '$ ' + cmd);
     try {
-      const r = await fetch(`${API}/api/exec`, {
+      const r = await apiFetch('/api/exec', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ cmd }),
@@ -426,7 +435,7 @@
 
   async function checkForUpdate() {
     try {
-      const r = await fetch(`${API}/api/update-check`);
+      const r = await apiFetch('/api/update-check');
       const d = await r.json();
       const nowSec = Math.floor(Date.now() / 1000);
       if (d.updateAvailable && !sessionDismissed && (settings.snooze_until || 0) < nowSec) {
@@ -458,7 +467,7 @@
   async function snoozeUpdate() {
     const next = Math.floor(Date.now() / 1000) + 24 * 3600;
     try {
-      const r = await fetch(`${API}/api/settings`, {
+      const r = await apiFetch('/api/settings', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ snooze_until: next }),
@@ -480,14 +489,14 @@
     const sel = document.getElementById('log-select');
     if (sel) { sel.value = 'update'; currentLog = 'update'; renderLog(); }
     try {
-      await fetch(`${API}/api/update`, { method: 'POST' });
+      await apiFetch('/api/update', { method: 'POST' });
     } catch (e) {}
     // Poll until the update completes, refreshing logs each time
     const poll = async () => {
       while (true) {
         await refreshLogs(false);
         try {
-          const r = await fetch(`${API}/api/update/status`);
+          const r = await apiFetch('/api/update/status');
           const d = await r.json();
           if (!d.running) break;
         } catch (e) {}
@@ -506,7 +515,7 @@
 
   async function refreshLogs(forceRedraw) {
     try {
-      const r = await fetch(`${API}/api/logs`);
+      const r = await apiFetch('/api/logs');
       const d = await r.json();
       logFiles = d.files || [];
       const sel = document.getElementById('log-select');
@@ -600,7 +609,7 @@
 
   async function refreshSettings() {
     try {
-      const r = await fetch(`${API}/api/settings`);
+      const r = await apiFetch('/api/settings');
       settings = await r.json();
     } catch (e) {}
     document.getElementById('toggle-auto-update').classList.toggle('on', !!settings.auto_update);
@@ -610,7 +619,7 @@
   async function toggleAutoUpdate() {
     const next = !settings.auto_update;
     try {
-      const r = await fetch(`${API}/api/settings`, {
+      const r = await apiFetch('/api/settings', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ auto_update: next }),
@@ -630,7 +639,7 @@
     if (!ok) return;
     document.getElementById('overlay').classList.add('show');
     try {
-      await fetch(`${API}/api/shutdown`, { method: 'POST', keepalive: true });
+      await apiFetch('/api/shutdown', { method: 'POST', keepalive: true });
     } catch (e) {}
     // Close the webview window itself. closeApp is a JS binding exposed by
     // the template's main.c (see webview_bind "closeApp") that calls

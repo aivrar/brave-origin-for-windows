@@ -106,6 +106,7 @@ A sidecar `control.py` on port 9612 handles the tabbed UI's JSON API (settings, 
 | `api.github.com is unreachable` in the setup log | No internet, or a firewall/proxy blocks GitHub. Reconnect and retry |
 | `less than 2 GB free` in the setup log | Free disk space on `C:` and relaunch |
 | "Failed to connect" inside the Brave tab | Click **Shut down** in the launcher, `wsl --unregister linbox-Brave`, relaunch |
+| Video plays but has no sound | Relaunch so `start.sh` can install/configure PulseAudio client support. In Logs -> start, confirm `audio: PulseAudio reachable`. Sound requires WSLg's `/mnt/wslg/PulseServer`. |
 
 The Logs tab is always the first place to look — switch the dropdown to the service you care about.
 

@@ -14,6 +14,7 @@ linux/rootfs.setup_hash
 __pycache__/
 cache/
 *.log
+braveauto-session-*.md
 
 # Local build outputs
 build/

@@ -73,6 +73,7 @@ apt-get install -y -qq --no-install-recommends \
     novnc websockify \
     openbox xterm dbus-x11 \
     curl ca-certificates xauth \
+    libpulse0 pulseaudio-utils libasound2-plugins \
     x11-utils \
     iptables psmisc
 

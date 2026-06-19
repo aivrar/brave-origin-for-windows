@@ -20,19 +20,18 @@ the wildcard address.
 
 Security note on POST /api/exec:
     This endpoint intentionally runs arbitrary `bash -lc` commands with a
-    30-second timeout — it's the backend for the in-app Terminal tab. The
-    sidecar binds 0.0.0.0:9612 but WSL2 only exposes that port to the local
-    Windows user; nothing beyond this machine can reach it. The distro is
-    a single-user disposable WSL2 VM, the whole app runs as root inside it,
-    and if an attacker has code execution on the host they already own the
-    box. This is by design, not an oversight, and the fact that every other
-    /api/* endpoint is similarly localhost-only is why no auth token is
-    enforced on any of them.
+    30-second timeout. It is the backend for the in-app Terminal tab. The
+    sidecar binds 0.0.0.0:9612 so the Windows-side WebView can reach it,
+    but every /api/* request must include the per-launch token stamped into
+    the staged UI by start.sh. That blocks random localhost webpages from
+    calling the command endpoint while the app is running.
 """
 import http.server
+import hmac
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
 import threading
@@ -44,6 +43,7 @@ STOP_SCRIPT   = os.path.join(APP_DIR, "stop.sh")
 UPDATE_SCRIPT = os.path.join(APP_DIR, "update.sh")
 SETTINGS_PATH = "/root/brave-settings.json"
 LOG_DIR       = "/root/.vnc"
+TOKEN_PATH    = "/run/brave-api-token"
 
 # Logs exposed to the UI. Order matches the dropdown in the Logs tab.
 LOG_FILES = [
@@ -205,11 +205,16 @@ def run_update(from_auto=False):
                 p = subprocess.Popen(
                     [UPDATE_SCRIPT],
                     stdout=log, stderr=subprocess.STDOUT,
+                    start_new_session=True,
                 )
                 try:
                     p.wait(timeout=600)  # 10 min
                 except subprocess.TimeoutExpired:
-                    p.kill()
+                    try:
+                        os.killpg(p.pid, signal.SIGKILL)
+                    except Exception:
+                        p.kill()
+                    p.wait()
                     log.write("=== update timed out after 10 minutes ===\n")
                 log.write(f"=== exit {p.returncode} ===\n")
             except FileNotFoundError:
@@ -252,7 +257,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def _cors(self):
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Methods", "POST, GET, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Brave-Token")
 
     def _send_json(self, data, code=200):
         body = json.dumps(data).encode("utf-8")
@@ -281,6 +286,21 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return json.loads(self.rfile.read(n).decode("utf-8"))
         except Exception:
             return {}
+
+    def _authorized(self):
+        try:
+            with open(TOKEN_PATH) as f:
+                expected = f.read().strip()
+        except Exception:
+            expected = ""
+        supplied = self.headers.get("X-Brave-Token", "")
+        return bool(expected) and hmac.compare_digest(supplied, expected)
+
+    def _require_auth(self):
+        if self._authorized():
+            return True
+        self._send_json({"error": "forbidden"}, 403)
+        return False
 
     def log_message(self, fmt, *args):
         sys.stderr.write(f"[{time.strftime('%H:%M:%S')}] {fmt % args}\n")
@@ -322,6 +342,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def do_GET(self):
         try:
+            if self.path.startswith("/api/") and not self._require_auth():
+                return
+
             if self.path == "/api/ping":
                 return self._send_text(200, "pong")
 
@@ -371,6 +394,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def do_POST(self):
         try:
+            if self.path.startswith("/api/") and not self._require_auth():
+                return
+
             if self.path == "/api/exec":
                 return self._handle_exec()
             if self.path == "/api/shutdown":
