@@ -12,7 +12,9 @@ echo
 echo "[brave/start] === $(date -Iseconds) ==="
 
 # Belt-and-suspenders cleanup of anything left behind from a previous run.
-pkill -9 Xtigervnc openbox brave 2>/dev/null || true
+pkill -9 Xtigervnc 2>/dev/null || true
+pkill -9 openbox   2>/dev/null || true
+pkill -9 brave     2>/dev/null || true
 fuser -k 9611/tcp 5901/tcp 9612/tcp 2>/dev/null || true
 sleep 1
 
@@ -46,16 +48,79 @@ rm -f /root/.vnc/Xtigervnc.log /root/.vnc/openbox.log /root/.vnc/brave.log \
       /root/.vnc/websockify.log /root/.vnc/control.log \
       /root/.vnc/*.pid /tmp/.X1-lock
 
-# Save our PID so stop.sh can walk the process tree from here. After the final
-# `exec websockify`, this PID is websockify itself — every service we've
-# launched is a descendant of it, so kill_tree from this PID catches them all.
+# Configure browser audio through WSLg's PulseAudio bridge when available.
+ensure_audio_support() {
+    if [ ! -S /mnt/wslg/PulseServer ]; then
+        echo "[brave/start] audio: WSLg PulseAudio socket not found; browser sound unavailable"
+        return
+    fi
+
+    export PULSE_SERVER=unix:/mnt/wslg/PulseServer
+    export XDG_RUNTIME_DIR=/mnt/wslg/runtime-dir
+    echo "[brave/start] audio: using $PULSE_SERVER"
+
+    missing_audio_pkgs=""
+    for pkg in libpulse0 pulseaudio-utils libasound2-plugins; do
+        if ! dpkg-query -W -f='${Status}' "$pkg" 2>/dev/null | grep -q "install ok installed"; then
+            missing_audio_pkgs="$missing_audio_pkgs $pkg"
+        fi
+    done
+
+    if [ -n "$missing_audio_pkgs" ]; then
+        echo "[brave/start] audio: installing missing packages:$missing_audio_pkgs"
+        apt-get update -qq
+        if ! apt-get install -y -qq --no-install-recommends $missing_audio_pkgs; then
+            echo "[brave/start] WARNING: audio package install failed; browser sound may not work"
+            return
+        fi
+    fi
+
+    mkdir -p /etc/pulse/client.conf.d
+    cat > /etc/pulse/client.conf.d/99-wslg.conf <<'EOF'
+default-server = unix:/mnt/wslg/PulseServer
+autospawn = no
+EOF
+
+    cat > /etc/asound.conf <<'EOF'
+pcm.!default {
+    type pulse
+}
+
+ctl.!default {
+    type pulse
+}
+EOF
+
+    if command -v pactl >/dev/null 2>&1; then
+        if pactl info >/tmp/brave-pactl-info 2>&1; then
+            pulse_server_name=$(awk -F': ' '/Server Name/ {print $2}' /tmp/brave-pactl-info | head -1)
+            default_sink=$(pactl get-default-sink 2>/dev/null || true)
+            echo "[brave/start] audio: PulseAudio reachable (${pulse_server_name:-unknown}, sink ${default_sink:-unknown})"
+        else
+            echo "[brave/start] WARNING: PulseAudio socket exists but pactl cannot connect"
+            sed 's/^/[brave/start]   pactl: /' /tmp/brave-pactl-info 2>/dev/null || true
+        fi
+        rm -f /tmp/brave-pactl-info
+    fi
+}
+
+ensure_audio_support
+
+# Save our PID so stop.sh can walk the process tree from here.
 echo $$ > /run/brave.pid
 echo "[brave/start] pid=$$"
 
 # Pull the fresh UI wrapper (iframe + tabs + banner) from the app folder so
 # the author can edit index.html on disk and see changes on next start without
-# re-running setup.sh.
-cp /opt/app/index.html /opt/brave-ui/index.html
+# re-running setup.sh. Stamp a per-launch API token into the staged copy so
+# random localhost webpages cannot call the control sidecar.
+API_TOKEN=$(od -An -N16 -tx1 /dev/urandom 2>/dev/null | tr -d ' \n')
+if [ -z "$API_TOKEN" ]; then
+    API_TOKEN="$(date +%s%N)"
+fi
+printf '%s' "$API_TOKEN" > /run/brave-api-token
+chmod 600 /run/brave-api-token
+sed "s|__BRAVE_API_TOKEN__|$API_TOKEN|g" /opt/app/index.html > /opt/brave-ui/index.html
 echo "[brave/start] UI wrapper staged at /opt/brave-ui/index.html"
 
 # WSLg bind-mounts /tmp/.X11-unix read-only, so Xtigervnc's default unix socket
