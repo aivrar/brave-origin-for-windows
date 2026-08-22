@@ -18,28 +18,19 @@ pkill -9 brave     2>/dev/null || true
 fuser -k 9611/tcp 5901/tcp 9612/tcp 2>/dev/null || true
 sleep 1
 
-# Recursive-mirror guard: block loopback traffic to the UI ports. The Windows
-# webview reaches us through the WSL VM's external NIC (172.30.x.x), so it's
-# unaffected — but anything *inside* the distro (Brave's address bar, curl,
-# random process) trying http://localhost:9611 gets connection-refused and
-# can't trigger the "camera-pointed-at-a-TV" feedback loop where Brave renders
-# a view of its own display. iptables stderr is captured so an iptables-legacy
-# vs iptables-nft mismatch shows up in start.log instead of silently disabling
-# the guard.
+# Do not reject loopback traffic to 9611/9612. In WSL2 mirrored networking,
+# Windows-to-WSL localhost traffic arrives through Linux's loopback interface;
+# rejecting it makes the launcher and UI permanently unreachable. Recursive
+# display restoration is prevented below by clearing Brave's saved sessions,
+# startup URLs, and cached UI on every launch. The control API remains protected
+# by its per-launch token.
+#
+# Remove rules left in a still-running distro by versions released before
+# mirrored-networking support. Use a loop in case a previous interrupted start
+# installed a duplicate. Fresh installations no longer require iptables.
 if command -v iptables >/dev/null 2>&1; then
-    iptables -D INPUT -i lo -p tcp --dport 9611 -j REJECT 2>/dev/null || true
-    iptables -D INPUT -i lo -p tcp --dport 9612 -j REJECT 2>/dev/null || true
-    ipt_err=$( { iptables -I INPUT -i lo -p tcp --dport 9611 -j REJECT && \
-                 iptables -I INPUT -i lo -p tcp --dport 9612 -j REJECT; } 2>&1 )
-    ipt_rc=$?
-    if [ $ipt_rc -eq 0 ]; then
-        echo "[brave/start] blocked lo -> 9611/9612 (mirror guard active)"
-    else
-        echo "[brave/start] WARNING: iptables rule install failed (exit $ipt_rc) — mirror guard INACTIVE"
-        [ -n "$ipt_err" ] && echo "[brave/start]   iptables said: $ipt_err"
-    fi
-else
-    echo "[brave/start] WARNING: iptables not installed — mirror guard inactive"
+    while iptables -D INPUT -i lo -p tcp --dport 9611 -j REJECT 2>/dev/null; do :; done
+    while iptables -D INPUT -i lo -p tcp --dport 9612 -j REJECT 2>/dev/null; do :; done
 fi
 
 # Fresh per-run service logs (but keep setup.log + update.log, which accumulate
@@ -166,13 +157,10 @@ sleep 1
 #      URL the user last visited via Chrome's "Continue where you left off"
 #      feature.
 #
-#   3. Cache + Code Cache + GPUCache — Chrome's disk cache will serve a
-#      stale copy of http://localhost:9611/ even after iptables starts
-#      rejecting connections, which is exactly how the recursive mirror came
-#      back: the HTML loads from cache, the JS iframe tries a brand-new
-#      WebSocket (uncacheable) which hits the firewall, and we end up with
-#      two layers of UI stacked on top of each other. Wipe the cache and the
-#      cached mirror content is gone.
+#   3. Cache + Code Cache + GPUCache — Chrome's disk cache can retain a stale
+#      copy of http://localhost:9611/ and restore the recursive mirror even
+#      after the session files are gone. Wiping these caches removes that
+#      saved UI.
 BRAVE_PROFILE=/root/brave-data/Default
 if [ -d "$BRAVE_PROFILE" ]; then
     rm -f  "$BRAVE_PROFILE"/Current\ Session "$BRAVE_PROFILE"/Current\ Tabs \

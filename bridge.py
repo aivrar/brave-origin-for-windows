@@ -14,15 +14,11 @@ bridge.py's job is:
     3. Serve /  — HTML that JS-redirects the browser to the real UI.
     4. On SIGTERM (template shutdown), run /opt/app/stop.sh and exit.
 
-The redirect page embeds the real distro IP resolved via get_distro_ip() at
-module-load time (UDP sentinel socket → hostname -I → /proc/net/fib_trie
-fallback) and writes it directly into the redirect target. This prevents
-the ERR_EMPTY_RESPONSE failure where the template's own C-side IP probe
-raced eth0 startup, fell back to "localhost", and the redirect then tried
-to jump to http://localhost:9611 — which WSL2's localhost forwarding drops
-silently for ports that came up after the VM. Resolving server-side means
-we're never at the mercy of whatever hostname the browser saw in its URL
-bar when this page loaded.
+The redirect page first keeps the hostname that the Windows WebView used to
+reach this bridge. That is the WSL VM address in the older NAT launcher and
+localhost in the current launcher, including WSL2 mirrored networking. The
+resolved distro IP remains a delayed fallback for older NAT installations
+where WSL localhost forwarding is unavailable.
 """
 import http.server
 import os
@@ -123,26 +119,28 @@ def launch_start_if_needed():
 
 
 def build_redirect_html():
-    """Server-rendered redirect so the target URL uses the real distro IP we
-    resolved at import time (DISTRO_IP), not whatever `location.hostname` in
-    the browser happens to be. The template may have loaded us at
-    http://localhost:10611 if its own IP probe raced eth0 startup — we MUST
-    NOT bounce the browser to http://localhost:9611 in that case, because
-    WSL2 localhost forwarding is flaky for services that come up after the
-    VM and ERR_EMPTY_RESPONSE is the usual failure mode."""
-    target = f"http://{DISTRO_IP}:{APP_PORT}/"
+    """Redirect to the UI through the host that successfully reached us.
+
+    Current launchers use localhost, which is required by WSL2 mirrored
+    networking. Older launchers use the distro's NAT address. If localhost
+    forwarding is unavailable in an older NAT setup, retry the resolved
+    distro address as a compatibility fallback.
+    """
+    fallback = f"http://{DISTRO_IP}:{APP_PORT}/"
     html = (
         "<!DOCTYPE html>\n"
         "<html><head><meta charset='utf-8'><title>Brave</title>\n"
         "<style>html,body{margin:0;height:100%;background:#0b0b0e;color:#888;"
         "font:14px -apple-system,sans-serif;display:flex;align-items:center;"
         "justify-content:center}</style></head>\n"
-        f"<body>Loading Brave&hellip; ({DISTRO_IP})\n"
+        "<body>Loading Brave&hellip;\n"
         "<script>\n"
-        f"(function(){{ var target={target!r}; var tries=0;\n"
-        "  function go(){ location.replace(target); }\n"
-        "  function probe(){ fetch(target,{mode:'no-cors',cache:'no-store'})"
-        ".then(go).catch(function(){ if(++tries>60){go();return;} setTimeout(probe,500);}); }\n"
+        f"(function(){{ var primary='http://'+(window.location.hostname||'127.0.0.1')+':{APP_PORT}/';\n"
+        f"  var fallback={fallback!r}; var tries=0;\n"
+        "  function probe(){ var target=(tries<30||fallback===primary||tries%2===0)?primary:fallback; "
+        "fetch(target,{mode:'no-cors',cache:'no-store'})"
+        ".then(function(){window.location.replace(target);}).catch(function(){ tries++; "
+        "if(tries>120){window.location.replace(primary);return;} setTimeout(probe,500);}); }\n"
         "  probe();\n"
         "})();\n"
         "</script></body></html>\n"
@@ -202,7 +200,7 @@ def main():
 
     httpd = http.server.ThreadingHTTPServer(("0.0.0.0", BRIDGE_PORT), Handler)
     sys.stderr.write(
-        f"[bridge] listening on 0.0.0.0:{BRIDGE_PORT} -> {DISTRO_IP}:{APP_PORT}\n"
+        f"[bridge] listening on 0.0.0.0:{BRIDGE_PORT}; UI port {APP_PORT}, fallback {DISTRO_IP}\n"
     )
     sys.stderr.flush()
     try:

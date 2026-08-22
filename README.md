@@ -95,7 +95,7 @@ Xtigervnc :1 (TCP 5901) — X server
 brave-origin-nightly (the real Chromium-based Brave)
 ```
 
-A sidecar `control.py` on port 9612 handles the tabbed UI's JSON API (settings, logs, update check, terminal exec, shutdown). An `iptables` rule blocks loopback traffic to the UI ports so Brave inside the distro can't accidentally load its own URL and create a recursive mirror.
+A sidecar `control.py` on port 9612 handles the tabbed UI's JSON API (settings, logs, update check, terminal exec, shutdown). The launcher supports both WSL2's default NAT networking and `networkingMode=mirrored`; it keeps the bridge hostname that Windows successfully used. Brave's saved sessions and UI caches are cleared at launch to prevent an accidental recursive mirror.
 
 ### Troubleshooting
 
@@ -107,6 +107,7 @@ A sidecar `control.py` on port 9612 handles the tabbed UI's JSON API (settings, 
 | `less than 2 GB free` in the setup log | Free disk space on `C:` and relaunch |
 | "Failed to connect" inside the Brave tab | Click **Shut down** in the launcher, `wsl --unregister linbox-Brave`, relaunch |
 | Video plays but has no sound | Relaunch so `start.sh` can install/configure PulseAudio client support. In Logs -> start, confirm `audio: PulseAudio reachable`. Sound requires WSLg's `/mnt/wslg/PulseServer`. |
+| Hangs at `waiting for UI` with WSL mirrored networking | Replace `Brave.exe` with the launcher from the latest release, then close and reopen the app. |
 
 The Logs tab is always the first place to look — switch the dropdown to the service you care about.
 

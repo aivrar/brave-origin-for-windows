@@ -66,7 +66,7 @@ echo "[brave/setup] preflight: disk space OK"
 export DEBIAN_FRONTEND=noninteractive
 
 # --- apt-get: packages first, so curl is guaranteed --------------------------
-echo "[brave/setup] installing display server + window manager + noVNC + iptables"
+echo "[brave/setup] installing display server + window manager + noVNC"
 apt-get update -qq
 apt-get install -y -qq --no-install-recommends \
     tigervnc-standalone-server tigervnc-common \
@@ -75,7 +75,7 @@ apt-get install -y -qq --no-install-recommends \
     curl ca-certificates xauth \
     libpulse0 pulseaudio-utils libasound2-plugins \
     x11-utils \
-    iptables psmisc
+    psmisc
 
 # --- Brave nightly apt repo + keyring ---------------------------------------
 # brave-keyring is a tiny package that installs Brave's gpg key. It's only
